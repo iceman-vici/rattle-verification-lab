@@ -1,0 +1,7 @@
+// x is earned commission, y is the payout cap, in whole units.
+#[total]
+pub fn payout(x: u8, y: u8) -> u8
+    ensures { result ≡ specs.capped x y }
+{
+    if x < y { x } else { y }
+}

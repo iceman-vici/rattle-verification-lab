@@ -1,0 +1,7 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+use Rattle.capped.crate.needs as needs
+from std.Logic use inl, inr
+
+pub payout {𝓁} : needs.payout-needs {𝓁}
+payout = record { returns = λ known. elim known.if-x-y.branch [ inl way ↦ grind_qf | inr way ↦ grind_qf ] }
