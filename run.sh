@@ -17,7 +17,7 @@ trap 'rm -rf -- "$d"' EXIT
 cp -R "$here/capped" "$d/"
 target="//$d/capped:capped"
 build(){
-  bazel build "$target" >"$logs/$1.log" 2>&1 || { tail -100 "$logs/$1.log"; return 1; }
+  bazel build --color=no --curses=no "$target" >"$logs/$1.log" 2>&1 || { tail -100 "$logs/$1.log"; return 1; }
 }
 build baseline || blocked "baseline build failed"
 echo "PASS baseline"
@@ -28,5 +28,4 @@ if build mutant; then echo 'FAIL mutant built successfully'; exit 1; fi
 cp "$src" "$d/capped/src/lib.rt"
 build recovery || blocked "restored baseline failed"
 echo "PASS restored baseline"
-echo "REVIEW mutant.log for a failed payout return proof. Infrastructure or syntax errors do not count."
-exit 3
+python3 "$here/verdict.py" "$logs" "$d"

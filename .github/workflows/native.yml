@@ -7,8 +7,10 @@ jobs:
     if: github.event.repository.private == false
     runs-on: ubuntu-24.04
     timeout-minutes: 355
+    env:
+      RATTLE_REV: 3237c1496bb7566637d2bacf51c67d8c984d4e56
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - name: Check hardware and prepare swap
@@ -28,19 +30,52 @@ jobs:
           free -h
           df -h /
           command -v bazel
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           repository: anthropics/rattle
-          ref: 3237c1496bb7566637d2bacf51c67d8c984d4e56
+          ref: ${{ env.RATTLE_REV }}
           path: upstream
           persist-credentials: false
+      - name: Restore stage 3 compiler
+        id: compiler
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: |
+            upstream/rattle/build/rattle
+            upstream/rattle/build/rattle.sha256
+          key: rattle-stage3-ubuntu2404-x64-v1-${{ env.RATTLE_REV }}
       - name: Build native development compiler with prover
+        if: steps.compiler.outputs.cache-hit != 'true'
         working-directory: upstream/rattle
         run: |
           (cd ../antt && rustup target add x86_64-unknown-linux-musl)
           sed '/^for stage in 4 5/,$d' bootstrap.sh >lab-bootstrap.sh
           echo 'install build/stage3/rattle build/rattle' >>lab-bootstrap.sh
           bash lab-bootstrap.sh
-          sha256sum build/rattle
+          sha256sum build/rattle > build/rattle.sha256
+      - name: Check compiler integrity
+        working-directory: upstream/rattle
+        run: |
+          test -x build/rattle
+          sha256sum -c build/rattle.sha256
+          cat build/rattle.sha256
+      - name: Save stage 3 compiler
+        if: steps.compiler.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: |
+            upstream/rattle/build/rattle
+            upstream/rattle/build/rattle.sha256
+          key: ${{ steps.compiler.outputs.cache-primary-key }}
       - name: Verify payout, mutate and restore
         run: bash run.sh upstream/rattle
+      - name: Preserve verification evidence
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: payout-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            logs.*/**
+            upstream/rattle/build/rattle.sha256
+          retention-days: 7
+          if-no-files-found: warn
